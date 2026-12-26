@@ -99,15 +99,48 @@ export async function fetchKickStatuses(
 		const slug = livestream.channel?.slug?.toLowerCase();
 		if (slug) live.set(slug, livestream);
 	}
-
+	const nativeLive = await fetchKickNativeLive(vault);
 	const statuses: ChannelStatusUpdate[] = channels.map((channel) => {
 		const livestream = live.get(channel.login);
 		live.delete(channel.login);
-		return livestream ? kickLiveStatus(livestream) : offlineStatus(channel);
+		const nativeStatus = nativeLive.get(channel.login);
+		nativeLive.delete(channel.login);
+		return livestream ? kickLiveStatus(livestream) : (nativeStatus ?? offlineStatus(channel));
 	});
 	for (const livestream of live.values()) statuses.push(kickLiveStatus(livestream));
+	for (const status of nativeLive.values()) if (!live.has(status.login)) statuses.push(status);
 
 	return { ok: true, statuses, partial: false };
+}
+async function fetchKickNativeLive(vault: CredentialVault): Promise<Map<string, ChannelStatusUpdate>> {
+	const live = new Map<string, ChannelStatusUpdate>();
+	let cursor: number | null = 0;
+	for (let page = 0; cursor !== null && page < KICK_FOLLOWS_MAX_PAGES; page++) {
+		if (page > 0) await new Promise((resolve) => setTimeout(resolve, KICK_FOLLOWS_PAGE_DELAY_MS));
+		const result: KickJsonResult<FollowedChannelsResponse> = await fetchKickJson<FollowedChannelsResponse>(
+			vault,
+			`https://kick.com/api/v2/channels/followed?cursor=${cursor}`,
+		);
+		if (!result.ok || !Array.isArray(result.body?.channels)) break;
+		for (const channel of result.body.channels) {
+			const login = channel.channel_slug?.toLowerCase();
+			if (!login || channel.is_live !== true) continue;
+			live.set(login, {
+				login,
+				displayName: channel.user_username || channel.channel_slug,
+				avatarUrl: channel.profile_picture ?? null,
+				live: true,
+				viewers: channel.viewer_count ?? 0,
+				title: channel.session_title ?? null,
+				category: channel.category_name ?? null,
+				thumbnailUrl: null,
+				startedAt: null,
+			});
+		}
+		cursor =
+			result.body.channels.length > 0 && typeof result.body.nextCursor === "number" ? result.body.nextCursor : null;
+	}
+	return live;
 }
 
 function kickLiveStatus(livestream: FollowedLivestreamResponse): ChannelStatusUpdate {
