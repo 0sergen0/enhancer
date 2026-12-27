@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { filterFollowsByPlatform } from "$shared/utils/follows-filter.utils.ts";
 import { mergeLinkedChannels } from "$shared/utils/follows-links.utils.ts";
 import { filterFollowsBySearch } from "$shared/utils/follows-search.utils.ts";
+import { getFollowsSidebarPage } from "$shared/utils/follows-sidebar.utils.ts";
 import type { SidebarChannel } from "$types/shared/components/cross-platform-follows.component.types.ts";
 import type { PlatformType } from "$types/shared/platform.types.ts";
 
@@ -70,4 +71,16 @@ test("matches a linked streamer by the channel on the platform that is not shown
 test("narrows the platform filter's result instead of replacing it", () => {
 	const result = filterFollowsBySearch(filterFollowsByPlatform(channels, "kick"), "a");
 	expect(logins(result)).toEqual(["kick:adinross", "kick:trainwreckstv"]);
+});
+
+test("auto extend keeps every live channel visible after a pinned offline channel", () => {
+	const offline = { ...channel("kick", "poinemaia"), pinned: true };
+	const live = Array.from({ length: 12 }, (_, i) => ({ ...channel("kick", `live${i}`), live: true }));
+	const candidates = [offline, ...live];
+
+	expect(getFollowsSidebarPage(candidates, 1, true, false)).toEqual({ channels: live, canShowLess: true });
+	expect(getFollowsSidebarPage(candidates, 2, true, false).channels).toContain(offline);
+	expect(getFollowsSidebarPage(candidates, 1, true, true).channels).toEqual(live.slice(0, 10));
+	expect(getFollowsSidebarPage(candidates, 1, false, false).channels).toContain(offline);
+	expect(filterFollowsBySearch(filterFollowsByPlatform(candidates, "kick"), "poinemaia")).toEqual([offline]);
 });

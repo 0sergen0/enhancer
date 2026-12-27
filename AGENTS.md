@@ -5,6 +5,7 @@
 - Bu projede yalnızca ana asistan (Codex) çalışır.
 - Alt ajan oluşturma, görev devretme veya paralel ajan çalıştırma. Tüm işleri ana asistan kendisi yürütür.
 - Kullanıcı bu kuralı açıkça değiştirmedikçe sonraki oturumlarda da bu kurala uy.
+- GitHub Releases başlıklarını ve açıklamalarını İngilizce yaz. Açıklamaları kısa tut.
 
 ## Project Overview
 

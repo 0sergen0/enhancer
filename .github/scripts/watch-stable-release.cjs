@@ -26,21 +26,14 @@ module.exports = async function watchStableRelease({ github, context, core, runG
   }
 
   const source = `https://github.com/enhancer-app/enhancer/releases/tag/${tag}`;
-  const body = [
-    `Enhancer'ın yeni Latest kararlı sürümü: **${tag}**.`,
-    '',
-    `[Sürüm notları ve resmi indirmeler](${source})`,
-    '',
-    'Bu fork yalnızca Latest kararlı sürümleri bildirir. Canary, pre-release ve taslak sürümler bildirilmez.',
-    'Kurulum dosyalarını yukarıdaki resmi sürüm bağlantısından indirin.',
-  ].join('\n');
+  const body = `[Official release notes and downloads](${source})`;
 
   runGit('git', ['fetch', '--no-tags', 'https://github.com/enhancer-app/enhancer.git', `refs/tags/${tag}:refs/tags/${tag}`], { stdio: 'pipe' });
   runGit('git', ['push', 'origin', `refs/tags/${tag}`], { stdio: 'pipe' });
   const { data: created } = await github.rest.repos.createRelease({
     ...context.repo,
     tag_name: tag,
-    name: `Enhancer ${tag} — Latest kararlı sürüm`,
+    name: `Enhancer ${tag} (Stable)`,
     body,
     draft: false,
     prerelease: false,

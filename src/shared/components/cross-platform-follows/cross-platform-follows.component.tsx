@@ -14,6 +14,7 @@ import {
 import { filterFollowsByPlatform } from "$shared/utils/follows-filter.utils.ts";
 import { PlatformFilterComponent } from "$shared/components/platform-filter/platform-filter.component.tsx";
 import { filterFollowsBySearch } from "$shared/utils/follows-search.utils.ts";
+import { getFollowsSidebarPage } from "$shared/utils/follows-sidebar.utils.ts";
 import { SortMenuComponent } from "$shared/components/sort-menu/sort-menu.component.tsx";
 import { TooltipComponent } from "$shared/components/tooltip/tooltip.component.tsx";
 import { ChannelTooltipContent } from "$shared/components/cross-platform-follows/channel-tooltip.component.tsx";
@@ -46,7 +47,6 @@ const REFRESH_INTERVAL_MS = 60_000;
 const WAKE_CHECK_MS = 5_000;
 const WAKE_GAP_MS = 20_000;
 const RESUME_EVENTS = ["online", "focus", "pageshow"] as const;
-const COLLAPSED_COUNT = 10;
 const COMPACT_WIDTH = 120;
 const PLATFORM_SITES: Record<PlatformType, string> = { twitch: "twitch.tv", kick: "kick.com" };
 const PLATFORMS: PlatformType[] = ["twitch", "kick"];
@@ -56,6 +56,7 @@ export function CrossPlatformFollowsComponent({
 	workerService,
 	title,
 	pinsEnabled,
+	autoExtend,
 	sort: savedSort,
 	onSortChange,
 	platformFilter: savedPlatformFilter,
@@ -78,6 +79,7 @@ export function CrossPlatformFollowsComponent({
 	const [linking, setLinking] = useState<SidebarChannel | null>(null);
 	const [snapshots, setSnapshots] = useState<Partial<Record<PlatformType, CrossPlatformFollowsSnapshot>>>({});
 	const [pages, setPages] = useState(1);
+	const [autoExtendPaused, setAutoExtendPaused] = useState(false);
 	const [sort, setSort] = useState<FollowsSortOrder>(savedSort);
 	const [platformFilter, setPlatformFilter] = useState<FollowsPlatformFilter>(savedPlatformFilter);
 	const [compact, setCompact] = useState(false);
@@ -141,6 +143,10 @@ export function CrossPlatformFollowsComponent({
 	useEffect(() => setSort(savedSort), [savedSort]);
 
 	useEffect(() => setPlatformFilter(savedPlatformFilter), [savedPlatformFilter]);
+	useEffect(() => {
+		setPages(1);
+		setAutoExtendPaused(false);
+	}, [autoExtend]);
 
 	useEffect(() => {
 		const element = containerRef.current;
@@ -220,12 +226,13 @@ export function CrossPlatformFollowsComponent({
 		() => (searching ? filterFollowsBySearch(platformFiltered, query) : platformFiltered),
 		[platformFiltered, searching, query],
 	);
-	const pinnedCount = filtered.filter((channel) => channel.pinned).length;
-	const visible = compact
-		? platformFiltered.filter((channel) => channel.live)
-		: searching
-			? filtered
-			: filtered.slice(0, Math.max(COLLAPSED_COUNT * pages, pinnedCount));
+	const page = useMemo(
+		() => getFollowsSidebarPage(platformFiltered, pages, autoExtend, autoExtendPaused),
+		[platformFiltered, pages, autoExtend, autoExtendPaused],
+	);
+	const visible = compact ? platformFiltered.filter((channel) => channel.live) : searching ? filtered : page.channels;
+	const canShowMore = platformFiltered.length > visible.length;
+	const canShowLess = page.canShowLess;
 	const emptyFilterText =
 		platformFilter !== "all" && platformFiltered.length === 0 && snapshots[platformFilter]?.synced
 			? `You don't follow anyone on ${PLATFORM_NAMES[platformFilter]} yet.`
@@ -406,15 +413,22 @@ export function CrossPlatformFollowsComponent({
 					/>
 				))}
 			</List>
-			{!compact && !searching && (filtered.length > visible.length || pages > 1) && (
+			{!compact && !searching && (canShowMore || canShowLess) && (
 				<ToggleRow>
-					{filtered.length > visible.length && (
-						<ToggleButton $host={hostPlatform} onClick={() => setPages(pages + 1)}>
+					{canShowMore && (
+						<ToggleButton $host={hostPlatform} onClick={() => setPages((previous) => previous + 1)}>
 							Show more
 						</ToggleButton>
 					)}
-					{pages > 1 && (
-						<ToggleButton $host={hostPlatform} $end onClick={() => setPages(1)}>
+					{canShowLess && (
+						<ToggleButton
+							$host={hostPlatform}
+							$end
+							onClick={() => {
+								setPages(1);
+								setAutoExtendPaused(true);
+							}}
+						>
 							Show less
 						</ToggleButton>
 					)}

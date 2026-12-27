@@ -32,6 +32,7 @@ export default class CrossPlatformFollowsModule extends KickModule {
 	private container: HTMLElement | null = null;
 	private title: string | null | undefined;
 	private pinsEnabled: boolean | undefined;
+	private autoExtend: boolean | undefined;
 	private sort: FollowsSortOrder | undefined;
 	private platformFilter: FollowsPlatformFilter | undefined;
 	private native: Element[] = [];
@@ -69,6 +70,7 @@ export default class CrossPlatformFollowsModule extends KickModule {
 		const title = this.readTitle();
 		const {
 			pinnedStreamersEnabled: pinsEnabled,
+			autoExtendSidebarEnabled: autoExtend,
 			followsSort: sort,
 			followsPlatformFilter: platformFilter,
 		} = this.globalSettings();
@@ -76,12 +78,14 @@ export default class CrossPlatformFollowsModule extends KickModule {
 			!this.container ||
 			(title === this.title &&
 				pinsEnabled === this.pinsEnabled &&
+				autoExtend === this.autoExtend &&
 				sort === this.sort &&
 				platformFilter === this.platformFilter)
 		)
 			return;
 		this.title = title;
 		this.pinsEnabled = pinsEnabled;
+		this.autoExtend = autoExtend;
 		this.sort = sort;
 		this.platformFilter = platformFilter;
 		render(
@@ -90,6 +94,7 @@ export default class CrossPlatformFollowsModule extends KickModule {
 				workerService={this.workerService()}
 				title={title}
 				pinsEnabled={pinsEnabled}
+				autoExtend={autoExtend}
 				sort={sort}
 				onSortChange={(next) => void this.updateGlobalSetting("followsSort", next)}
 				platformFilter={platformFilter}

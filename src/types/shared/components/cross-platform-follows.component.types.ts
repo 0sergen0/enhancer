@@ -11,6 +11,7 @@ export type CrossPlatformFollowsComponentProps = {
 	workerService: WorkerService;
 	title: string | null;
 	pinsEnabled: boolean;
+	autoExtend: boolean;
 	sort: FollowsSortOrder;
 	onSortChange: (sort: FollowsSortOrder) => void;
 	platformFilter: FollowsPlatformFilter;

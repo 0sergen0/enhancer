@@ -310,6 +310,22 @@ export function followsSettings<T>(categoryId: string, openConfirmation?: () => 
 			dependsOn: { key: "crossPlatformFollowsSyncEnabled" },
 		},
 		{
+			id: "compactLeftPanelEnabled",
+			title: "Compact left panel",
+			description: "Makes the Twitch sidebar narrower and fits more channels on screen.",
+			type: "toggle",
+			categoryId,
+		},
+		{
+			id: "autoExtendSidebarEnabled",
+			title: "Auto extend sidebar",
+			description:
+				"Shows all live channels in the merged list on Twitch and Kick. Use Show more to reveal offline channels.",
+			type: "toggle",
+			categoryId,
+			dependsOn: { key: "crossPlatformFollowsDisplayEnabled" },
+		},
+		{
 			id: "followsHomeEnabled",
 			title: "Followed streams home page",
 			description: "Replaces the Twitch and Kick home pages with the live streams you follow.",

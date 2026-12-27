@@ -7,6 +7,8 @@ import type { GlobalSettings } from "$types/shared/settings/global-settings.type
 export const GLOBAL_DEFAULT_SETTINGS: GlobalSettings = {
 	crossPlatformFollowsSyncEnabled: false,
 	crossPlatformFollowsDisplayEnabled: true,
+	compactLeftPanelEnabled: false,
+	autoExtendSidebarEnabled: false,
 	followsHomeEnabled: false,
 	pinnedStreamersEnabled: true,
 	followsSort: "recommended",
