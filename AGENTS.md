@@ -1,5 +1,11 @@
 # AGENTS.md — Enhancer Browser Extension
 
+## Proje çalışma kuralları
+
+- Bu projede yalnızca ana asistan (Codex) çalışır.
+- Alt ajan oluşturma, görev devretme veya paralel ajan çalıştırma. Tüm işleri ana asistan kendisi yürütür.
+- Kullanıcı bu kuralı açıkça değiştirmedikçe sonraki oturumlarda da bu kurala uy.
+
 ## Project Overview
 
 Enhancer is a Manifest V3 browser extension that adds features to Twitch and Kick streaming platforms. It's built with TypeScript, Preact, styled-components, and uses Bun as the package manager with Vite as the build tool.

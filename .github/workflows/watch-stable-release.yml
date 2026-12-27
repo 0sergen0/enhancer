@@ -1,0 +1,29 @@
+name: Watch Latest Stable Release
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: watch-stable-release
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    if: github.repository == '0sergen0/enhancer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - name: Verify stable release filtering
+        run: node --test .github/scripts/watch-stable-release.test.cjs
+      - name: Mirror only the latest stable release
+        uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410
+        with:
+          script: |
+            const watch = require('./.github/scripts/watch-stable-release.cjs');
+            await watch({ github, context, core });
