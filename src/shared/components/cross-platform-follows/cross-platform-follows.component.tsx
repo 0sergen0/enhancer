@@ -146,7 +146,7 @@ export function CrossPlatformFollowsComponent({
 	useEffect(() => {
 		setPages(1);
 		setAutoExtendPaused(false);
-	}, [autoExtend]);
+	}, [autoExtend, platformFilter]);
 
 	useEffect(() => {
 		const element = containerRef.current;
@@ -193,7 +193,6 @@ export function CrossPlatformFollowsComponent({
 	const changePlatformFilter = (option: FollowsPlatformFilter) => {
 		if (option === platformFilter) return;
 		setPlatformFilter(option);
-		setPages(1);
 		onPlatformFilterChange(option);
 	};
 
