@@ -315,6 +315,7 @@ export function followsSettings<T>(categoryId: string, openConfirmation?: () => 
 			description: "Makes the Twitch sidebar narrower and fits more channels on screen.",
 			type: "toggle",
 			categoryId,
+			dependsOn: { key: "crossPlatformFollowsDisplayEnabled" },
 		},
 		{
 			id: "autoExtendSidebarEnabled",
