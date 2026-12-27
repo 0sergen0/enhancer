@@ -7,6 +7,8 @@ import type {
 export type GlobalSettings = {
 	crossPlatformFollowsSyncEnabled: boolean;
 	crossPlatformFollowsDisplayEnabled: boolean;
+	compactLeftPanelEnabled: boolean;
+	autoExtendSidebarEnabled: boolean;
 	followsHomeEnabled: boolean;
 	pinnedStreamersEnabled: boolean;
 	followsSort: FollowsSortOrder;

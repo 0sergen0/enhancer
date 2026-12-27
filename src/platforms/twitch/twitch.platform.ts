@@ -10,6 +10,7 @@ import ChatMessageMenuModule from "$twitch/modules/chat-message-menu/chat-messag
 import MessageMenuModule from "$twitch/modules/chat-message-menu/message-menu.module.tsx";
 import ChatNicknameCustomizationModule from "$twitch/modules/chat-nickname-customization/chat-nickname-customization.module.tsx";
 import ChattersModule from "$twitch/modules/chatters/chatters.module.tsx";
+import CompactLeftPanelModule from "$twitch/modules/cross-platform-follows/compact-left-panel.module.ts";
 import CrossPlatformFollowsSyncModule from "$twitch/modules/cross-platform-follows/cross-platform-follows-sync.module.ts";
 import CrossPlatformFollowsModule from "$twitch/modules/cross-platform-follows/cross-platform-follows.module.tsx";
 import SidebarChannelHoverModule from "$twitch/modules/cross-platform-follows/sidebar-channel-hover.module.tsx";
@@ -97,6 +98,7 @@ export default class TwitchPlatform extends Platform<TwitchModule, TwitchEvents,
 			new AdditionalFontsModule(...dependencies),
 			new CrossPlatformFollowsSyncModule(...dependencies),
 			new CrossPlatformFollowsModule(...dependencies),
+			new CompactLeftPanelModule(...dependencies),
 			new SidebarChannelHoverModule(...dependencies),
 			new FollowsHomeModule(...dependencies),
 		];
