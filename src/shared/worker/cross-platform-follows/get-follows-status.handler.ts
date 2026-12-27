@@ -35,6 +35,9 @@ export class GetFollowsStatusHandler extends MessageHandler {
 			};
 		}
 
+		if (payload.platform === "kick" && Array.isArray(payload.historyLogins)) {
+			this.refresher.prioritizeKickHistory(payload.historyLogins);
+		}
 		if (payload.refresh) await this.refresher.refreshIfStale(payload.platform);
 		return this.refresher.snapshot(payload.platform);
 	}

@@ -6,6 +6,7 @@
 - Alt ajan oluşturma, görev devretme veya paralel ajan çalıştırma. Tüm işleri ana asistan kendisi yürütür.
 - Kullanıcı bu kuralı açıkça değiştirmedikçe sonraki oturumlarda da bu kurala uy.
 - GitHub Releases başlıklarını ve açıklamalarını İngilizce yaz. Açıklamaları kısa tut.
+- Değişiklikleri yerelde biriktir. GitHub'a push yapma, PR açma veya birleştirme, release yayımlama ya da uzaktaki dosya ve ayarları güncelleme işlemlerini kullanıcının açık onayı geldikten sonra toplu olarak yap.
 
 ## Project Overview
 

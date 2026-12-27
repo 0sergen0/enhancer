@@ -45,6 +45,7 @@ export interface FollowedChannelsResponse {
 	nextCursor: number | null;
 	channels: {
 		channel_slug: string;
+		channel_id?: number | string;
 		user_username: string;
 		profile_picture: string | null;
 		is_live: boolean;
@@ -65,6 +66,18 @@ export interface FollowedLivestreamResponse {
 		};
 	};
 }
+
+export type KickBroadcastTimestamp = {
+	start_time?: unknown;
+	started_at?: unknown;
+	created_at?: unknown;
+};
+
+export type KickBroadcastListResponse = {
+	data?: unknown[] | { videos?: unknown[]; items?: unknown[] };
+	videos?: unknown[];
+	items?: unknown[];
+};
 
 export interface Chatroom {
 	id: number;

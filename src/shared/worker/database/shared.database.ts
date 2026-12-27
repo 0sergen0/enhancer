@@ -72,6 +72,24 @@ export class SharedDatabase extends Database {
 		await this.request(this.statusesStore, "readwrite", (store) => store.delete(`${platform}:${login}`));
 	}
 
+	async updateBroadcastHistory(updates: ChannelStatusRecord[]): Promise<void> {
+		await this.transaction([this.statusesStore], (tx) => {
+			const store = tx.objectStore(this.statusesStore);
+			for (const update of updates) {
+				const request = store.get(update.id);
+				request.onsuccess = () => {
+					const status = request.result as ChannelStatusRecord | undefined;
+					if (!status || status.live || status.checkedAt !== update.checkedAt) return;
+					store.put({
+						...status,
+						lastLiveAt: update.lastLiveAt,
+						kickHistoryNextCheckAt: update.kickHistoryNextCheckAt,
+					});
+				};
+			}
+		});
+	}
+
 	async getPins(platform: PlatformType): Promise<ChannelPinRecord[]> {
 		return this.request<ChannelPinRecord[]>(this.pinsStore, "readonly", (store) =>
 			store.index("platform").getAll(platform),

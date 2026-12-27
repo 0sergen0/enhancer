@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { CrossPlatformFollowsRefresher } from "$shared/worker/cross-platform-follows/cross-platform-follows.refresher.ts";
+import type { PlatformType } from "$types/shared/platform.types.ts";
 import type {
 	ChannelStatusRecord,
 	CrossPlatformFollowsRecord,
@@ -15,13 +16,16 @@ afterEach(() => {
 	(globalThis as { chrome?: unknown }).chrome = originalChrome;
 });
 
-function setup() {
+function setup(platform: PlatformType = "twitch") {
 	const checkedAt = Date.now() - 6 * HOUR;
 	let record: CrossPlatformFollowsRecord = {
-		platform: "twitch",
+		platform,
 		channels: [
 			{ login: "old_live", displayName: "Old Live", avatarUrl: null },
 			{ login: "now_live", displayName: "Now Live", avatarUrl: null },
+			...(platform === "kick"
+				? [{ login: "archived", kickChannelId: "123", displayName: "Archived", avatarUrl: null }]
+				: []),
 		],
 		syncedAt: checkedAt,
 		statusCheckedAt: checkedAt,
@@ -30,8 +34,8 @@ function setup() {
 	};
 	let statuses: ChannelStatusRecord[] = [
 		{
-			id: "twitch:old_live",
-			platform: "twitch",
+			id: `${platform}:old_live`,
+			platform,
 			login: "old_live",
 			displayName: "Old Live",
 			avatarUrl: null,
@@ -55,7 +59,10 @@ function setup() {
 		getStatuses: async () => statuses,
 		replaceStatuses: async (_platform: string, next: ChannelStatusRecord[]) => {
 			writes.replaceStatuses++;
-			statuses = next;
+			statuses = next.map((status) => ({ ...status }));
+		},
+		updateBroadcastHistory: async (updates: ChannelStatusRecord[]) => {
+			statuses = statuses.map((status) => updates.find((update) => update.id === status.id) ?? status);
 		},
 		getPins: async () => [],
 	};
@@ -73,7 +80,13 @@ function setup() {
 		logger as never,
 		database as never,
 		{ getPlatformWatchtime: async () => [] } as never,
-		{ hasCredential: async () => false } as never,
+		{
+			hasCredential: async () => false,
+			fetch: async () => ({
+				ok: true,
+				response: Response.json([{ channel: { slug: "now_live" }, viewer_count: 42 }]),
+			}),
+		} as never,
 	);
 	const settle = async () => {
 		await Promise.all(refresher["inFlight"].values());
@@ -182,4 +195,55 @@ test("keeps writing refresh results started after the follows were cleared", asy
 
 	expect(writes).toEqual({ putFollows: 1, replaceStatuses: 1 });
 	expect(getRecord().statusCheckedAt).toBeGreaterThan(checkedAt);
+});
+
+test("backfills an offline Kick follow from its newest completed broadcast and keeps known local times", async () => {
+	const { refresher, settle, getStatuses, checkedAt, getRecord } = setup("kick");
+	const archiveTime = checkedAt - 2 * HOUR;
+	const requested: string[] = [];
+	globalThis.fetch = (async (url: string, options: RequestInit) => {
+		requested.push(url);
+		expect(options.credentials).toBe("omit");
+		expect(getRecord().statusCheckedAt).toBeGreaterThan(checkedAt);
+		if (url.includes("web.kick.com")) {
+			return Response.json({ data: { videos: [{ created_at: new Date(archiveTime).toISOString() }] } });
+		}
+		return Response.json([
+			{ start_time: new Date(archiveTime - HOUR).toISOString() },
+			{ start_time: new Date(archiveTime).toISOString() },
+			{ start_time: new Date(checkedAt).toISOString(), is_live: true },
+			{ start_time: "invalid" },
+		]);
+	}) as unknown as typeof fetch;
+
+	await refresher.refreshIfStale("kick");
+	await settle();
+	const status = (login: string) => getStatuses().find((item) => item.login === login);
+	expect(status("archived")).toMatchObject({ live: false, lastLiveAt: archiveTime });
+	expect(status("old_live")).toMatchObject({ live: false, lastLiveAt: checkedAt });
+	expect(status("now_live")?.live).toBe(true);
+	await refresher.refreshNow("kick");
+	await settle();
+	expect(requested.sort()).toEqual([
+		"https://kick.com/api/v2/channels/old_live/videos",
+		"https://web.kick.com/api/v1/channels/123/videos",
+	]);
+});
+
+test("keeps Kick live statuses fresh when broadcast history is blocked", async () => {
+	const { refresher, settle, getRecord, getStatuses, checkedAt } = setup("kick");
+	let requests = 0;
+	globalThis.fetch = (async () => {
+		requests++;
+		return new Response(null, { status: 403 });
+	}) as unknown as typeof fetch;
+	await refresher.refreshIfStale("kick");
+	await settle();
+	await refresher.refreshNow("kick");
+	await settle();
+
+	expect(requests).toBe(3);
+	expect(getRecord().statusProblem).toBeNull();
+	expect(getStatuses().find((status) => status.login === "old_live")?.lastLiveAt).toBe(checkedAt);
+	expect(getStatuses().find((status) => status.login === "archived")?.lastLiveAt).toBeNull();
 });

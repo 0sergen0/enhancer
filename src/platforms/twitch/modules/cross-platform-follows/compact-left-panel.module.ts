@@ -2,22 +2,24 @@ import TwitchModule from "$twitch/twitch.module.ts";
 import type { TwitchModuleConfig } from "$types/shared/module/module.types.ts";
 
 const ATTRIBUTE = "data-enhancer-compact-left-panel";
+const COLLAPSED_SIDEBAR = ".side-nav--collapsed:not(.side-nav--hover-exp)";
+const EXPANDED_NAV = `#side-nav:not(${COLLAPSED_SIDEBAR}, ${COLLAPSED_SIDEBAR} #side-nav)`;
 
 const STYLE = `
 	:root[${ATTRIBUTE}] .side-nav {
 		width: 16rem;
 		position: relative !important;
 	}
-	:root[${ATTRIBUTE}] .side-nav--collapsed:not(.side-nav--hover-exp) {
+	:root[${ATTRIBUTE}] ${COLLAPSED_SIDEBAR} {
 		width: 4rem;
 	}
-	:root[${ATTRIBUTE}] #side-nav > div > div {
+	:root[${ATTRIBUTE}] ${EXPANDED_NAV} > div > div {
 		padding-top: 4rem !important;
 	}
-	:root[${ATTRIBUTE}] #side-nav > div > div:has(> #enhancer-cross-platform-follows) {
+	:root[${ATTRIBUTE}] ${EXPANDED_NAV} > div > div:has(> #enhancer-cross-platform-follows) {
 		padding-top: 3rem !important;
 	}
-	:root[${ATTRIBUTE}] #side-nav .collapse-toggle {
+	:root[${ATTRIBUTE}] ${EXPANDED_NAV} .collapse-toggle {
 		position: absolute !important;
 		inset: 0.1rem 0.2rem auto auto !important;
 	}

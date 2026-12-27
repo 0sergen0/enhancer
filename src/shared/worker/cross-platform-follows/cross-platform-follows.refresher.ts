@@ -3,6 +3,7 @@ import type { CredentialVault } from "$shared/worker/credentials/credential.vaul
 import type { SharedDatabase } from "$shared/worker/database/shared.database.ts";
 import {
 	fetchKickFollows,
+	fetchKickLastBroadcast,
 	fetchKickStatuses,
 	fetchTwitchStatuses,
 } from "$shared/worker/cross-platform-follows/cross-platform-follows.fetchers.ts";
@@ -20,12 +21,17 @@ import type { WorkerBroadcast } from "$types/shared/worker/worker.types.ts";
 
 const KICK_FOLLOWS_MAX_AGE_MS = 30 * 60_000;
 const KICK_FOLLOWS_RETRY_MS = 5 * 60_000;
+const KICK_HISTORY_MAX_AGE_MS = 12 * 60 * 60_000;
+const KICK_HISTORY_RETRY_MS = 15 * 60_000;
+const KICK_HISTORY_BATCH_SIZE = 4;
 
 export class CrossPlatformFollowsRefresher {
 	private readonly inFlight = new Map<PlatformType, Promise<void>>();
 	private readonly attemptedAt = new Map<PlatformType, number>();
 	private readonly generations = new Map<PlatformType, number>();
 	private kickFollowsAttemptAt = 0;
+	private kickHistoryRetryAt = 0;
+	private kickHistoryPriority = new Set<string>();
 
 	constructor(
 		private readonly logger: Logger,
@@ -126,6 +132,15 @@ export class CrossPlatformFollowsRefresher {
 
 	invalidate(platform: PlatformType): void {
 		this.generations.set(platform, this.generation(platform) + 1);
+		if (platform === "kick") this.kickHistoryPriority.clear();
+	}
+
+	prioritizeKickHistory(logins: unknown[]): void {
+		this.kickHistoryPriority = new Set(
+			logins
+				.slice(0, KICK_HISTORY_BATCH_SIZE)
+				.filter((login): login is string => typeof login === "string" && /^[\w-]{1,100}$/.test(login)),
+		);
 	}
 
 	resetKickFollowsRetry(): void {
@@ -227,13 +242,13 @@ export class CrossPlatformFollowsRefresher {
 				id: `${platform}:${update.login}`,
 				platform,
 				lastLiveAt,
+				kickHistoryNextCheckAt: prev?.kickHistoryNextCheckAt,
 				checkedAt: now,
 			});
 		}
 		for (const [login, status] of previous) {
 			if (!next.has(login) && followed.has(login)) next.set(login, status);
 		}
-
 		if (this.generation(platform) !== generation) return;
 		await this.database.replaceStatuses(platform, [...next.values()]);
 		const newFollows: FollowedChannel[] =
@@ -247,6 +262,49 @@ export class CrossPlatformFollowsRefresher {
 						}))
 				: [];
 		await this.updateRecordStatus(platform, generation, now, result.partial ? "request-failed" : null, newFollows);
+		if (platform === "kick" && this.generation(platform) === generation) {
+			await this.refreshKickHistory(next, record.channels, generation, now);
+		}
+	}
+
+	private async refreshKickHistory(
+		statuses: Map<string, ChannelStatusRecord>,
+		channels: FollowedChannel[],
+		generation: number,
+		now: number,
+	): Promise<void> {
+		if (now < this.kickHistoryRetryAt) return;
+		const ids = new Map(channels.map((channel) => [channel.login, channel.kickChannelId]));
+		const due = [...statuses.values()]
+			.filter((status) => ids.has(status.login) && !status.live && now >= (status.kickHistoryNextCheckAt ?? 0))
+			.sort(
+				(a, b) =>
+					Number(this.kickHistoryPriority.has(b.login)) - Number(this.kickHistoryPriority.has(a.login)) ||
+					Number(a.lastLiveAt !== null) - Number(b.lastLiveAt !== null) ||
+					(a.kickHistoryNextCheckAt ?? 0) - (b.kickHistoryNextCheckAt ?? 0),
+			)
+			.slice(0, KICK_HISTORY_BATCH_SIZE);
+		if (due.length === 0) return;
+		void this.broadcast("kick");
+		const results = await Promise.allSettled(
+			due.map((status) => fetchKickLastBroadcast(status.login, ids.get(status.login))),
+		);
+		if (this.generation("kick") !== generation) return;
+		if (results.length > 0 && results.every((result) => result.status === "rejected")) {
+			this.kickHistoryRetryAt = now + KICK_HISTORY_RETRY_MS;
+		}
+		for (const [index, result] of results.entries()) {
+			const status = due[index];
+			if (result.status === "rejected") {
+				status.kickHistoryNextCheckAt = now + KICK_HISTORY_RETRY_MS;
+				continue;
+			}
+			status.kickHistoryNextCheckAt = now + KICK_HISTORY_MAX_AGE_MS;
+			if (result.value !== null && (status.lastLiveAt === null || result.value > status.lastLiveAt)) {
+				status.lastLiveAt = result.value;
+			}
+		}
+		await this.database.updateBroadcastHistory(due);
 	}
 
 	private async updateRecordStatus(
