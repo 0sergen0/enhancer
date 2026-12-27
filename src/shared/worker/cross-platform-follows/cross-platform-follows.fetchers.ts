@@ -2,6 +2,8 @@ import type { CredentialVault } from "$shared/worker/credentials/credential.vaul
 import type {
 	FollowedChannelsResponse,
 	FollowedLivestreamResponse,
+	KickBroadcastListResponse,
+	KickBroadcastTimestamp,
 	KickCurrentUserResponse,
 } from "$types/platforms/kick/kick.api.types.ts";
 import type { GQLResponse, UsersStatusResponse } from "$types/platforms/twitch/twitch.api.types.ts";
@@ -14,6 +16,7 @@ import type {
 
 const KICK_FOLLOWS_PAGE_DELAY_MS = 250;
 const KICK_FOLLOWS_MAX_PAGES = 500;
+const KICK_HISTORY_TIMEOUT_MS = 4_000;
 const TWITCH_GQL_ENDPOINT = "https://gql.twitch.tv/gql";
 const TWITCH_CLIENT_ID = "kimne78kx3ncx6brgo4mv6wki5h1ko";
 const TWITCH_LOGINS_PER_REQUEST = 100;
@@ -74,6 +77,7 @@ export async function fetchKickFollows(
 			if (!login || channels.has(login)) continue;
 			channels.set(login, {
 				login,
+				kickChannelId: /^\d+$/.test(String(channel.channel_id)) ? String(channel.channel_id) : undefined,
 				displayName: channel.user_username || channel.channel_slug,
 				avatarUrl: channel.profile_picture ?? null,
 			});
@@ -108,6 +112,44 @@ export async function fetchKickStatuses(
 	for (const livestream of live.values()) statuses.push(kickLiveStatus(livestream));
 
 	return { ok: true, statuses, partial: false };
+}
+
+export async function fetchKickLastBroadcast(login: string, channelId?: string): Promise<number | null> {
+	if (!/^[\w-]+$/.test(login)) return null;
+	const signal = AbortSignal.timeout(KICK_HISTORY_TIMEOUT_MS);
+	if (channelId && /^\d+$/.test(channelId)) {
+		const latest = await readKickBroadcasts(`https://web.kick.com/api/v1/channels/${channelId}/videos`, signal).catch(
+			() => null,
+		);
+		if (latest !== null) return latest;
+	}
+	return readKickBroadcasts(`https://kick.com/api/v2/channels/${encodeURIComponent(login)}/videos`, signal);
+}
+
+async function readKickBroadcasts(url: string, signal: AbortSignal): Promise<number | null> {
+	const response = await fetch(url, {
+		headers: { Accept: "application/json" },
+		credentials: "omit",
+		redirect: "error",
+		signal,
+	});
+	if (response.status === 404) return null;
+	if (!response.ok) throw new Error(`Kick broadcast history returned HTTP ${response.status}`);
+
+	const body: KickBroadcastListResponse | unknown[] = await response.json();
+	const broadcasts = Array.isArray(body) ? body : (body?.data ?? body?.videos ?? body?.items);
+	const items = Array.isArray(broadcasts) ? broadcasts : (broadcasts?.videos ?? broadcasts?.items);
+	if (!Array.isArray(items)) throw new Error("Invalid Kick broadcast history");
+	let latest: number | null = null;
+	const now = Date.now();
+	for (const broadcast of items) {
+		if (!broadcast || typeof broadcast !== "object" || ("is_live" in broadcast && broadcast.is_live === true)) continue;
+		const record = broadcast as KickBroadcastTimestamp;
+		const start = [record.start_time, record.started_at, record.created_at].find((value) => typeof value === "string");
+		const time = typeof start === "string" ? parseTime(start) : null;
+		if (time !== null && time > 0 && time <= now && (latest === null || time > latest)) latest = time;
+	}
+	return latest;
 }
 
 function kickLiveStatus(livestream: FollowedLivestreamResponse): ChannelStatusUpdate {

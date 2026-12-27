@@ -2,6 +2,7 @@ import type { PlatformType } from "$types/shared/platform.types.ts";
 
 export type FollowedChannel = {
 	login: string;
+	kickChannelId?: string;
 	displayName: string;
 	avatarUrl: string | null;
 };
@@ -30,6 +31,7 @@ export type ChannelStatusRecord = {
 	thumbnailUrl: string | null;
 	startedAt: number | null;
 	lastLiveAt: number | null;
+	kickHistoryNextCheckAt?: number;
 	checkedAt: number;
 };
 
@@ -102,4 +104,5 @@ export interface SyncKickSessionPayload {
 export interface GetFollowsStatusPayload {
 	platform: PlatformType;
 	refresh?: boolean;
+	historyLogins?: string[];
 }

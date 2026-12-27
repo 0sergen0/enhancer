@@ -84,7 +84,6 @@ export function CrossPlatformFollowsComponent({
 	const [platformFilter, setPlatformFilter] = useState<FollowsPlatformFilter>(savedPlatformFilter);
 	const [compact, setCompact] = useState(false);
 	const [searchOpen, setSearchOpen] = useState(false);
-	const [searchMinHeight, setSearchMinHeight] = useState(0);
 	const [query, setQuery] = useState("");
 	const [now, setNow] = useState(() => Date.now());
 	const containerRef = useRef<HTMLDivElement>(null);
@@ -203,7 +202,6 @@ export function CrossPlatformFollowsComponent({
 
 	const toggleSearch = () => {
 		if (searchOpen) return closeSearch();
-		setSearchMinHeight(containerRef.current?.offsetHeight ?? 0);
 		setSearchOpen(true);
 	};
 
@@ -230,6 +228,26 @@ export function CrossPlatformFollowsComponent({
 		[platformFiltered, pages, autoExtend, autoExtendPaused],
 	);
 	const visible = compact ? platformFiltered.filter((channel) => channel.live) : searching ? filtered : page.channels;
+	const historyPriority = visible
+		.map((channel) => channel.linked?.channels.kick ?? channel)
+		.filter((channel) => channel.platform === "kick" && channel.checked && !channel.live && channel.lastLiveAt === null)
+		.slice(0, 4)
+		.map((channel) => channel.login)
+		.join(",");
+	useEffect(() => {
+		if (!historyPriority) return;
+		const timer = window.setTimeout(() => {
+			if (document.visibilityState !== "visible") return;
+			void workerService
+				.send("getFollowsStatus", {
+					platform: "kick",
+					refresh: true,
+					historyLogins: historyPriority.split(","),
+				})
+				.catch(() => {});
+		}, 350);
+		return () => window.clearTimeout(timer);
+	}, [historyPriority, workerService]);
 	const canShowMore = platformFiltered.length > visible.length;
 	const canShowLess = page.canShowLess;
 	const emptyFilterText =
@@ -297,7 +315,6 @@ export function CrossPlatformFollowsComponent({
 			$host={hostPlatform}
 			$compact={compact}
 			data-enhancer-searching={searching || undefined}
-			style={searchOpen && !compact ? { minHeight: `${searchMinHeight}px` } : undefined}
 		>
 			<Header $host={hostPlatform} $compact={compact}>
 				{compact && hostPlatform === "kick" && (

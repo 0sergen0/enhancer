@@ -51,6 +51,7 @@ export function getManifest(
 		version,
 		...(channel === "canary" && { version_name: `${version} Canary${commit ? ` (${commit})` : ""}` }),
 		permissions: ["storage", "unlimitedStorage", "identity"],
+		host_permissions: ["https://kick.com/*", "https://web.kick.com/*"],
 		...(isDevelopment && { key: DEVELOPMENT_KEY }),
 		action: {
 			default_icon: {
