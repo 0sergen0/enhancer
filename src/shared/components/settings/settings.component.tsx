@@ -1572,7 +1572,7 @@ function ListControl({ setting, items, onChange, onRemove, onReset }: ListContro
 	);
 }
 
-type SettingNode<T> = { setting: SettingDefinition<T>; children: SettingDefinition<T>[] };
+type SettingNode<T> = { setting: SettingDefinition<T>; children: SettingNode<T>[] };
 
 type RenderGroup<T> = { kind: "card"; items: SettingNode<T>[] } | { kind: "panel"; item: SettingDefinition<T> };
 
@@ -1591,6 +1591,7 @@ function splitSections<T>(settings: SettingDefinition<T>[]): { title?: string; s
 
 function groupSettings<T>(settings: SettingDefinition<T>[], nest: boolean): RenderGroup<T>[] {
 	const groups: RenderGroup<T>[] = [];
+	const toggles = new Map<PropertyKey, SettingNode<T>>();
 	for (const setting of settings) {
 		if (setting.hideInfo) {
 			groups.push({ kind: "panel", item: setting });
@@ -1600,14 +1601,13 @@ function groupSettings<T>(settings: SettingDefinition<T>[], nest: boolean): Rend
 		if (last?.kind !== "card") {
 			last = { kind: "card", items: [] };
 			groups.push(last);
+			toggles.clear();
 		}
 		const dependency = setting.dependsOn;
-		const parent =
-			nest && dependency && (dependency.value ?? true) === true
-				? last.items.find((node) => node.setting.id === dependency.key && node.setting.type === "toggle")
-				: undefined;
-		if (parent) parent.children.push(setting);
-		else last.items.push({ setting, children: [] });
+		const parent = nest && dependency && (dependency.value ?? true) === true ? toggles.get(dependency.key) : undefined;
+		const node: SettingNode<T> = { setting, children: [] };
+		(parent?.children ?? last.items).push(node);
+		if (setting.type === "toggle") toggles.set(setting.id, node);
 	}
 	return groups;
 }
@@ -2172,22 +2172,25 @@ const Settings = <T,>({
 				<Panel key={`panel-${group.item.id as string}`}>{renderSettingControl(group.item)}</Panel>
 			) : (
 				<Card key={`card-${category.id}-${groupIndex}`}>
-					{group.items.map(({ setting, children }) => {
-						const open = settings[setting.id as keyof T] === true;
-						return (
-							<Item key={`item-${setting.id as string}`}>
-								{renderRow(setting, Boolean(setting.dependsOn))}
-								{children.length > 0 && (
-									<Children $open={open} inert={!open} aria-hidden={!open}>
-										<div>{children.map((childSetting) => renderRow(childSetting, true))}</div>
-									</Children>
-								)}
-							</Item>
-						);
-					})}
+					{group.items.map((node) => renderSettingNode(node, false))}
 				</Card>
 			),
 		);
+
+	function renderSettingNode({ setting, children }: SettingNode<T>, nested: boolean) {
+		const open = settings[setting.id as keyof T] === true;
+		const Wrapper = nested ? "div" : Item;
+		return (
+			<Wrapper key={`item-${setting.id as string}`}>
+				{renderRow(setting, Boolean(setting.dependsOn))}
+				{children.length > 0 && (
+					<Children $open={open} inert={!open} aria-hidden={!open}>
+						<div>{children.map((node) => renderSettingNode(node, true))}</div>
+					</Children>
+				)}
+			</Wrapper>
+		);
+	}
 
 	const renderNavItem = (category: SettingCategory<T>) => {
 		const count = matchCounts.get(category.id) ?? 0;
