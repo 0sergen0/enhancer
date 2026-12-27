@@ -290,6 +290,7 @@ export function CrossPlatformFollowsComponent({
 			ref={containerRef}
 			$host={hostPlatform}
 			$compact={compact}
+			data-enhancer-searching={searching || undefined}
 			style={searchOpen && !compact ? { minHeight: `${searchMinHeight}px` } : undefined}
 		>
 			<Header $host={hostPlatform} $compact={compact}>
@@ -557,6 +558,10 @@ const Container = styled.div<HostProps & { $compact: boolean }>`
 	width: 100%;
 	box-sizing: border-box;
 	font-family: inherit;
+
+	#enhancer-cross-platform-follows &[data-enhancer-searching="true"] a[data-flip-key] {
+		display: flex !important;
+	}
 
 	${({ $host, $compact }) =>
 		$host === "kick"
