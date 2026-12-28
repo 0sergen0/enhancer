@@ -68,36 +68,65 @@ export function TooltipPopover({ anchor, content, position, onClose }: TooltipPo
 	);
 }
 
-export function TooltipComponent({ children, content, position = "top", delay = 300 }: TooltipComponentProps) {
+export function TooltipComponent({
+	children,
+	content,
+	position = "top",
+	delay = 300,
+	requirePointerMovement = false,
+}: TooltipComponentProps) {
 	const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
+	const listenerRef = useRef<AbortController>();
+
+	const stopTooltip = useCallback(() => {
+		clearTimeout(timeoutRef.current);
+		timeoutRef.current = undefined;
+		listenerRef.current?.abort();
+		listenerRef.current = undefined;
+	}, []);
+
+	const hideTooltip = useCallback(() => {
+		stopTooltip();
+		setAnchor(null);
+	}, [stopTooltip]);
 
 	const showTooltip = useCallback(() => {
-		if (timeoutRef.current) clearTimeout(timeoutRef.current);
+		if (requirePointerMovement && (listenerRef.current || document.hidden || !document.hasFocus())) return;
+		stopTooltip();
+		if (requirePointerMovement) {
+			const controller = new AbortController();
+			listenerRef.current = controller;
+			window.addEventListener("blur", hideTooltip, { signal: controller.signal });
+			window.addEventListener("focus", hideTooltip, { signal: controller.signal });
+			document.addEventListener("visibilitychange", hideTooltip, { signal: controller.signal });
+		}
 		timeoutRef.current = setTimeout(() => {
 			const container = containerRef.current;
 			if (container?.isConnected) setAnchor(container);
 		}, delay);
-	}, [delay]);
+	}, [delay, hideTooltip, requirePointerMovement, stopTooltip]);
 
-	const hideTooltip = useCallback(() => {
-		if (timeoutRef.current) clearTimeout(timeoutRef.current);
-		setAnchor(null);
-	}, []);
-
-	useEffect(() => {
-		return () => {
-			if (timeoutRef.current) clearTimeout(timeoutRef.current);
-		};
-	}, []);
+	useEffect(() => stopTooltip, [stopTooltip]);
 
 	return (
 		<TooltipContainer
 			ref={containerRef}
-			onMouseEnter={showTooltip}
+			onMouseEnter={requirePointerMovement ? undefined : showTooltip}
+			onMouseMove={
+				requirePointerMovement
+					? (event) => {
+							if (event.movementX || event.movementY) showTooltip();
+						}
+					: undefined
+			}
 			onMouseLeave={hideTooltip}
-			onFocusCapture={showTooltip}
+			onFocusCapture={(event) => {
+				if (!requirePointerMovement || (event.target instanceof Element && event.target.matches(":focus-visible"))) {
+					showTooltip();
+				}
+			}}
 			onBlurCapture={hideTooltip}
 			onKeyDown={(event) => {
 				if (event.key === "Escape") hideTooltip();

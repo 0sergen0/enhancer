@@ -574,7 +574,7 @@ function ChannelRow({
 	);
 
 	return (
-		<TooltipComponent content={tooltip} position="right" delay={400}>
+		<TooltipComponent content={tooltip} position="right" delay={400} requirePointerMovement>
 			{row}
 		</TooltipComponent>
 	);

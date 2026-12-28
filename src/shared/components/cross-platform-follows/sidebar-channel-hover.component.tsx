@@ -27,29 +27,39 @@ export function SidebarChannelHoverComponent({
 			setHover(null);
 			if (!row) return;
 			timer = window.setTimeout(() => {
-				const channel = row.isConnected ? readChannel(row) : null;
+				const channel = row.isConnected && document.hasFocus() ? readChannel(row) : null;
 				if (channel && current === row) setHover({ row, channel, now: Date.now() });
 			}, HOVER_DELAY_MS);
 		};
-		const handleOver = (event: MouseEvent) => {
+		const handleMove = (event: MouseEvent) => {
+			if ((!event.movementX && !event.movementY) || document.hidden || !document.hasFocus()) return;
 			const target = event.target instanceof Element ? event.target : null;
 			update(target?.closest<HTMLElement>(rowSelector) ?? null);
 		};
 		const handleOut = (event: MouseEvent) => {
-			if (!event.relatedTarget) update(null);
+			const next = event.relatedTarget instanceof Element ? event.relatedTarget.closest(rowSelector) : null;
+			if (next !== current) update(null);
 		};
-		const handleDown = () => {
+		const handleDown = (event: MouseEvent) => {
+			if (event.button === 1) return;
 			window.clearTimeout(timer);
 			setHover(null);
 		};
-		document.addEventListener("mouseover", handleOver, true);
+		const resetHover = () => update(null);
+		document.addEventListener("mousemove", handleMove, true);
 		document.addEventListener("mouseout", handleOut, true);
 		document.addEventListener("mousedown", handleDown, true);
+		document.addEventListener("visibilitychange", resetHover);
+		window.addEventListener("blur", resetHover);
+		window.addEventListener("focus", resetHover);
 		return () => {
 			window.clearTimeout(timer);
-			document.removeEventListener("mouseover", handleOver, true);
+			document.removeEventListener("mousemove", handleMove, true);
 			document.removeEventListener("mouseout", handleOut, true);
 			document.removeEventListener("mousedown", handleDown, true);
+			document.removeEventListener("visibilitychange", resetHover);
+			window.removeEventListener("blur", resetHover);
+			window.removeEventListener("focus", resetHover);
 		};
 	}, [rowSelector, readChannel]);
 
