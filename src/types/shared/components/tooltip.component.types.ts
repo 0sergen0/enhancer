@@ -13,6 +13,7 @@ export type TooltipComponentProps = {
 	content: ComponentChildren;
 	position?: TooltipPosition;
 	delay?: number;
+	requirePointerMovement?: boolean;
 };
 
 export type TooltipPopoverProps = {
