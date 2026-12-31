@@ -1,4 +1,5 @@
 import { SETTINGS_FONT, SETTINGS_THEME } from "$shared/components/settings/settings-theme.ts";
+import { textDirection } from "$shared/i18n/i18n.ts";
 import { isSamePlacement, placeTooltip } from "$shared/utils/tooltip-placement.utils.ts";
 import type {
 	TooltipComponentProps,
@@ -53,6 +54,7 @@ export function TooltipPopover({ anchor, content, position, onClose }: TooltipPo
 		<TooltipContent
 			ref={tooltipRef}
 			role="tooltip"
+			dir={textDirection()}
 			data-compact={typeof content === "string" ? "" : undefined}
 			$position={placement?.position ?? position}
 			style={
@@ -77,8 +79,8 @@ export function TooltipComponent({
 }: TooltipComponentProps) {
 	const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
-	const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
-	const listenerRef = useRef<AbortController>();
+	const timeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+	const listenerRef = useRef<AbortController | undefined>(undefined);
 
 	const stopTooltip = useCallback(() => {
 		clearTimeout(timeoutRef.current);

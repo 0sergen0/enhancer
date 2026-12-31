@@ -1,25 +1,29 @@
 import { MarqueeTextComponent } from "$shared/components/marquee-text/marquee-text.component.tsx";
 import {
-	formatAgo,
+	formatLastLive,
 	formatViewers,
 	getFollowsComparator,
+	getFollowsSortLabels,
 	getFollowsSortOptions,
 	getVisibleProblem,
+	interfaceTextAlign,
 	LinkedPlatformIcon,
 	PinIcon,
 	PLATFORM_COLORS,
 	PLATFORM_NAMES,
 	PLATFORM_URLS,
 } from "$shared/components/cross-platform-follows/platform.shared.tsx";
+import { SETTINGS_FONT } from "$shared/components/settings/settings-theme.ts";
 import { filterFollowsByPlatform } from "$shared/utils/follows-filter.utils.ts";
 import { PlatformFilterComponent } from "$shared/components/platform-filter/platform-filter.component.tsx";
+import { getFollowsListView } from "$shared/utils/follows-list.utils.ts";
 import { filterFollowsBySearch } from "$shared/utils/follows-search.utils.ts";
 import { getFollowsSidebarPage } from "$shared/utils/follows-sidebar.utils.ts";
 import { SortMenuComponent } from "$shared/components/sort-menu/sort-menu.component.tsx";
 import { TooltipComponent } from "$shared/components/tooltip/tooltip.component.tsx";
 import { ChannelTooltipContent } from "$shared/components/cross-platform-follows/channel-tooltip.component.tsx";
 import { FLIP_KEY_ATTRIBUTE, useBecameTrue, useFlipAnimation } from "$shared/utils/flip-animation.utils.ts";
-import { FOLLOWS_SORT_LABELS } from "$shared/utils/follows-sort.utils.ts";
+import { t, textDirection } from "$shared/i18n/i18n.ts";
 import { getFollowEntryKey, getPinTargets, mergeLinkedChannels } from "$shared/utils/follows-links.utils.ts";
 import { useChannelLinks } from "$shared/utils/channel-links.utils.ts";
 import { getFollowsStatusState } from "$shared/utils/follows-freshness.utils.ts";
@@ -61,6 +65,8 @@ export function CrossPlatformFollowsComponent({
 	onSortChange,
 	platformFilter: savedPlatformFilter,
 	onPlatformFilterChange,
+	listSize: savedListSize,
+	onListSizeChange,
 	onNavigate,
 }: CrossPlatformFollowsComponentProps) {
 	const linksTransport = useMemo<ChannelLinksTransport>(
@@ -78,6 +84,7 @@ export function CrossPlatformFollowsComponent({
 	const [menu, setMenu] = useState<ChannelMenuState | null>(null);
 	const [linking, setLinking] = useState<SidebarChannel | null>(null);
 	const [snapshots, setSnapshots] = useState<Partial<Record<PlatformType, CrossPlatformFollowsSnapshot>>>({});
+	const [listSize, setListSize] = useState(savedListSize);
 	const [pages, setPages] = useState(1);
 	const [autoExtendPaused, setAutoExtendPaused] = useState(false);
 	const [sort, setSort] = useState<FollowsSortOrder>(savedSort);
@@ -147,6 +154,8 @@ export function CrossPlatformFollowsComponent({
 		setAutoExtendPaused(false);
 	}, [autoExtend, platformFilter]);
 
+	useEffect(() => setListSize(savedListSize), [savedListSize]);
+
 	useEffect(() => {
 		const element = containerRef.current;
 		if (!element) return;
@@ -178,6 +187,7 @@ export function CrossPlatformFollowsComponent({
 		return mergeLinkedChannels(list, links);
 	}, [hostSnapshot, sourceSnapshot, hostStatus, sourceStatus, pinsEnabled, links]);
 	const sortOptions = getFollowsSortOptions(unsorted);
+	const sortLabels = getFollowsSortLabels();
 	const activeSort = sortOptions.includes(sort) ? sort : "viewers-desc";
 	const channels = useMemo(
 		() => [...unsorted].sort(getFollowsComparator(activeSort, now)),
@@ -193,6 +203,11 @@ export function CrossPlatformFollowsComponent({
 		if (option === platformFilter) return;
 		setPlatformFilter(option);
 		onPlatformFilterChange(option);
+	};
+
+	const changeListSize = (size: number) => {
+		setListSize(size);
+		onListSizeChange(size);
 	};
 
 	const closeSearch = () => {
@@ -223,11 +238,12 @@ export function CrossPlatformFollowsComponent({
 		() => (searching ? filterFollowsBySearch(platformFiltered, query) : platformFiltered),
 		[platformFiltered, searching, query],
 	);
+	const listView = useMemo(() => getFollowsListView(platformFiltered, listSize), [platformFiltered, listSize]);
 	const page = useMemo(
-		() => getFollowsSidebarPage(platformFiltered, pages, autoExtend, autoExtendPaused),
-		[platformFiltered, pages, autoExtend, autoExtendPaused],
+		() => (autoExtend ? getFollowsSidebarPage(platformFiltered, pages, autoExtendPaused) : listView),
+		[platformFiltered, listView, pages, autoExtend, autoExtendPaused],
 	);
-	const visible = compact ? platformFiltered.filter((channel) => channel.live) : searching ? filtered : page.channels;
+	const visible = compact ? platformFiltered.filter((channel) => channel.live) : searching ? filtered : page.visible;
 	const historyPriority = visible
 		.map((channel) => channel.linked?.channels.kick ?? channel)
 		.filter((channel) => channel.platform === "kick" && channel.checked && !channel.live && channel.lastLiveAt === null)
@@ -248,34 +264,36 @@ export function CrossPlatformFollowsComponent({
 		}, 350);
 		return () => window.clearTimeout(timer);
 	}, [historyPriority, workerService]);
-	const canShowMore = platformFiltered.length > visible.length;
-	const canShowLess = page.canShowLess;
 	const emptyFilterText =
 		platformFilter !== "all" && platformFiltered.length === 0 && snapshots[platformFilter]?.synced
-			? `You don't follow anyone on ${PLATFORM_NAMES[platformFilter]} yet.`
+			? t("follows.notice.noFollowsOnPlatform", { platform: PLATFORM_NAMES[platformFilter] })
 			: searching && filtered.length === 0
-				? `No followed channels match "${query.trim()}".`
+				? t("follows.search.noResults", { query: query.trim() })
 				: null;
 	useFlipAnimation(
 		listRef,
 		visible.map((channel) => getFollowEntryKey(channel)),
 	);
 	const notices: string[] = [];
-	if (!hostSnapshot?.synced) notices.push(`Loading your ${PLATFORM_NAMES[hostPlatform]} follows…`);
+	if (!hostSnapshot?.synced)
+		notices.push(t("follows.notice.loadingFollows", { platform: PLATFORM_NAMES[hostPlatform] }));
 	if (sourceSnapshot && !sourceSnapshot.synced) {
 		notices.push(
-			`Open ${PLATFORM_SITES[sourcePlatform]} once while logged in to load your ${PLATFORM_NAMES[sourcePlatform]} follows.`,
+			t("follows.notice.openSiteToLoadFollows", {
+				site: PLATFORM_SITES[sourcePlatform],
+				platform: PLATFORM_NAMES[sourcePlatform],
+			}),
 		);
 	}
 	if ([hostSnapshot, sourceSnapshot].some((snapshot) => getVisibleProblem(snapshot) === "session-missing")) {
-		notices.push("Open kick.com while logged in to refresh live status.");
+		notices.push(t("follows.notice.openSiteToRefreshStatus", { site: PLATFORM_SITES.kick }));
 	}
 
 	const failed =
 		[hostStatus, sourceStatus].includes("failed") ||
 		[hostSnapshot, sourceSnapshot].some((snapshot) => getVisibleProblem(snapshot));
 	const updating = !failed && [hostStatus, sourceStatus].includes("updating");
-	const staleText = failed ? "Couldn't refresh live status. Showing the last known state." : null;
+	const staleText = failed ? t("follows.notice.statusOutdated") : null;
 
 	const resolvePreviewUrl = useCallback(
 		async (platform: PlatformType, login: string) =>
@@ -312,13 +330,14 @@ export function CrossPlatformFollowsComponent({
 	return (
 		<Container
 			ref={containerRef}
+			dir={textDirection()}
 			$host={hostPlatform}
 			$compact={compact}
 			data-enhancer-searching={searching || undefined}
 		>
 			<Header $host={hostPlatform} $compact={compact}>
 				{compact && hostPlatform === "kick" && (
-					<svg width="16" height="16" viewBox="0 0 20 20" aria-label={title ?? "Followed Channels"}>
+					<svg width="16" height="16" viewBox="0 0 20 20" aria-label={title ?? t("follows.list.title")}>
 						<path
 							fill="currentColor"
 							d="M17.8 3.87a5.1 5.1 0 0 0-7.22 0l-.58.59-.58-.59a5.07 5.07 0 0 0-7.21 0c-2 2-2 5.22 0 7.21l6.6 6.75c.65.67 1.72.67 2.38 0l6.6-6.75a5.1 5.1 0 0 0 0-7.2"
@@ -327,11 +346,14 @@ export function CrossPlatformFollowsComponent({
 				)}
 				{!compact && unsorted.length > 0 && (
 					<PlatformFilterComponent value={platformFilter} onChange={changePlatformFilter} theme={hostPlatform}>
-						<TooltipComponent content={searchOpen ? "Close search" : "Search channels"} position="top">
+						<TooltipComponent
+							content={searchOpen ? t("follows.search.close") : t("follows.search.open")}
+							position="top"
+						>
 							<HeaderButton
 								ref={searchButtonRef}
 								type="button"
-								aria-label={searchOpen ? "Close search" : "Search followed channels"}
+								aria-label={searchOpen ? t("follows.search.close") : t("follows.search.openLabel")}
 								aria-expanded={searchOpen}
 								data-open={searchOpen || undefined}
 								$host={hostPlatform}
@@ -351,27 +373,27 @@ export function CrossPlatformFollowsComponent({
 						</TooltipComponent>
 					</PlatformFilterComponent>
 				)}
-				{!compact && unsorted.length === 0 && <HeaderTitle>{title ?? "Followed Channels"}</HeaderTitle>}
+				{!compact && unsorted.length === 0 && <HeaderTitle>{title ?? t("follows.list.title")}</HeaderTitle>}
 				{!compact && staleText && (
 					<TooltipComponent content={staleText} position="top">
 						<StaleBadge>!</StaleBadge>
 					</TooltipComponent>
 				)}
 				{!compact && updating && (
-					<TooltipComponent content="Updating live status…" position="top">
-						<UpdatingSpinner role="status" aria-label="Updating live status" $host={hostPlatform} />
+					<TooltipComponent content={t("follows.notice.updatingStatus")} position="top">
+						<UpdatingSpinner role="status" aria-label={t("follows.notice.updatingStatusLabel")} $host={hostPlatform} />
 					</TooltipComponent>
 				)}
 				{!compact && unsorted.length > 0 && (
-					<TooltipComponent content={`Sort: ${FOLLOWS_SORT_LABELS[activeSort]}`} position="right">
+					<TooltipComponent content={t("follows.sort.tooltip", { order: sortLabels[activeSort] })} position="right">
 						<SortControl $host={hostPlatform}>
 							<SortMenuComponent
 								value={activeSort}
 								options={sortOptions}
-								labels={FOLLOWS_SORT_LABELS}
+								labels={sortLabels}
 								onChange={changeSort}
 								theme={hostPlatform}
-								label="Sort followed channels"
+								label={t("follows.sort.label")}
 								renderTrigger={() => (
 									<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
 										<path
@@ -395,8 +417,8 @@ export function CrossPlatformFollowsComponent({
 						ref={searchInputRef}
 						type="search"
 						value={query}
-						placeholder="Search channels"
-						aria-label="Search followed channels"
+						placeholder={t("follows.search.inputPlaceholder")}
+						aria-label={t("follows.search.inputLabel")}
 						autoComplete="off"
 						spellcheck={false}
 						$host={hostPlatform}
@@ -429,23 +451,31 @@ export function CrossPlatformFollowsComponent({
 					/>
 				))}
 			</List>
-			{!compact && !searching && (canShowMore || canShowLess) && (
+			{!compact && !searching && (page.canExpand || page.canCollapse) && (
 				<ToggleRow>
-					{canShowMore && (
-						<ToggleButton $host={hostPlatform} onClick={() => setPages((previous) => previous + 1)}>
-							Show more
+					{page.canExpand && (
+						<ToggleButton
+							$host={hostPlatform}
+							onClick={() => {
+								if (autoExtend) setPages((previous) => previous + 1);
+								else changeListSize(listView.expandedSize);
+							}}
+						>
+							{t("follows.list.showMore")}
 						</ToggleButton>
 					)}
-					{canShowLess && (
+					{page.canCollapse && (
 						<ToggleButton
 							$host={hostPlatform}
 							$end
 							onClick={() => {
-								setPages(1);
-								setAutoExtendPaused(true);
+								if (autoExtend) {
+									setPages(1);
+									setAutoExtendPaused(true);
+								} else changeListSize(listView.collapsedSize);
 							}}
 						>
-							Show less
+							{t("follows.list.showLess")}
 						</ToggleButton>
 					)}
 				</ToggleRow>
@@ -489,10 +519,10 @@ function ChannelRow({
 	const wentLive = useBecameTrue(channel.live);
 	const url = PLATFORM_URLS[channel.platform](channel.login);
 	const subtitle = channel.live
-		? (channel.category ?? channel.title ?? "Live")
+		? (channel.category ?? channel.title ?? t("follows.status.live"))
 		: channel.lastLiveAt
-			? `Live ${formatAgo(channel.lastLiveAt, now)}`
-			: "Offline";
+			? formatLastLive(channel.lastLiveAt, now)
+			: t("follows.status.offline");
 	const tooltip = <ChannelTooltipContent channel={channel} now={now} resolvePreviewUrl={resolvePreviewUrl} />;
 
 	const handleClick = (event: MouseEvent) => {
@@ -525,7 +555,9 @@ function ChannelRow({
 			$live={channel.live}
 			$wentLive={wentLive > 0}
 		>
+			{/* FrankerFaceZ makes avatars square through this class. */}
 			<Avatar
+				className="tw-avatar"
 				$host={host}
 				$live={channel.live}
 				$stale={!!channel.stale}
@@ -537,15 +569,15 @@ function ChannelRow({
 					$host={host}
 					$platform={channel.platform}
 					$linked={!!channel.linked}
-					title={channel.linked ? "Linked Twitch and Kick channels" : PLATFORM_NAMES[channel.platform]}
+					title={channel.linked ? t("follows.link.linkedBadge") : PLATFORM_NAMES[channel.platform]}
 				>
 					{channel.linked && <LinkedPlatformIcon />}
 				</PlatformDot>
 				{!compact && onTogglePin && (
 					<PinButton
 						role="button"
-						aria-label={channel.pinned ? "Unpin channel" : "Pin channel"}
-						title={channel.pinned ? "Unpin channel" : "Pin channel"}
+						aria-label={channel.pinned ? t("follows.pin.unpinChannel") : t("follows.pin.pinChannel")}
+						title={channel.pinned ? t("follows.pin.unpinChannel") : t("follows.pin.pinChannel")}
 						$host={host}
 						$pinned={channel.pinned}
 						onClick={handlePin}
@@ -557,7 +589,9 @@ function ChannelRow({
 			{!compact && (
 				<>
 					<Meta>
-						<Name $host={host}>{channel.displayName}</Name>
+						<Name dir="auto" $host={host}>
+							{channel.displayName}
+						</Name>
 						<Subtitle $host={host}>
 							<MarqueeTextComponent text={subtitle} active={hovered} />
 						</Subtitle>
@@ -587,7 +621,7 @@ const Container = styled.div<HostProps & { $compact: boolean }>`
 	flex-direction: column;
 	width: 100%;
 	box-sizing: border-box;
-	font-family: inherit;
+	font-family: ${SETTINGS_FONT};
 
 	#enhancer-cross-platform-follows &[data-enhancer-searching="true"] a[data-flip-key] {
 		display: flex !important;
@@ -620,7 +654,8 @@ const Header = styled.div<HostProps & { $compact: boolean }>`
 					color: #fff;
 				`
 			: css`
-					padding: ${$compact ? "5px 8px" : "5px 0 5px 8px"};
+					padding-block: 5px;
+					padding-inline: ${$compact ? "8px" : "8px 0"};
 					font-size: 14px;
 					font-weight: 600;
 					color: var(--color-text-base);
@@ -828,7 +863,7 @@ const Avatar = styled.div<HostProps & { $live: boolean; $stale: boolean; $ring: 
 	img {
 		width: 100%;
 		height: 100%;
-		border-radius: 50%;
+		border-radius: var(--border-radius-rounded, 50%);
 		object-fit: cover;
 		filter: ${({ $live }) => ($live ? "none" : "grayscale(1)")};
 	}
@@ -837,7 +872,7 @@ const Avatar = styled.div<HostProps & { $live: boolean; $stale: boolean; $ring: 
 const AvatarFallback = styled.div`
 	width: 100%;
 	height: 100%;
-	border-radius: 50%;
+	border-radius: var(--border-radius-rounded, 50%);
 	background: #232323;
 `;
 
@@ -853,6 +888,7 @@ const Name = styled.span<HostProps>`
 	font-size: 14px;
 	font-weight: 600;
 	line-height: ${({ $host }) => ($host === "kick" ? "20px" : 1.2)};
+	text-align: ${interfaceTextAlign};
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -905,7 +941,7 @@ const UpdatingSpinner = styled.span<HostProps>`
 
 const CompactLiveDot = styled(LiveDot)`
 	position: absolute;
-	right: -1px;
+	inset-inline-end: -1px;
 	top: -1px;
 	border: 2px solid ${({ $host }) => ($host === "kick" ? "#0b0e0f" : "var(--color-background-alt)")};
 `;
@@ -916,7 +952,7 @@ const ToggleRow = styled.div`
 `;
 
 const ToggleButton = styled.button<HostProps & { $end?: boolean }>`
-	margin-left: ${({ $end }) => ($end ? "auto" : "0")};
+	margin-inline-start: ${({ $end }) => ($end ? "auto" : "0")};
 	background: none;
 	border: none;
 	cursor: pointer;
@@ -932,7 +968,7 @@ const ToggleButton = styled.button<HostProps & { $end?: boolean }>`
 
 const PlatformDot = styled.span<HostProps & { $platform: PlatformType; $linked: boolean }>`
 	position: absolute;
-	right: -3px;
+	inset-inline-end: -3px;
 	bottom: -3px;
 	box-sizing: border-box;
 	width: 12px;
@@ -955,7 +991,7 @@ const PIN_COLORS: Record<PlatformType, { icon: string; background: string; hover
 
 const PinButton = styled.span<HostProps & { $pinned: boolean }>`
 	position: absolute;
-	left: -4px;
+	inset-inline-start: -4px;
 	bottom: -6px;
 	display: flex;
 	align-items: center;

@@ -1,4 +1,5 @@
 import { CrossPlatformFollowsComponent } from "$shared/components/cross-platform-follows/cross-platform-follows.component.tsx";
+import { isMergedFollowsShownOn } from "$shared/utils/follows-display.utils.ts";
 import TwitchModule from "$twitch/twitch.module.ts";
 import type { TwitchModuleConfig } from "$types/shared/module/module.types.ts";
 import type {
@@ -35,6 +36,7 @@ export default class CrossPlatformFollowsModule extends TwitchModule {
 	private autoExtend: boolean | undefined;
 	private sort: FollowsSortOrder | undefined;
 	private platformFilter: FollowsPlatformFilter | undefined;
+	private listSize: number | undefined;
 	private native: Element | null = null;
 
 	initialize(): void {
@@ -72,6 +74,7 @@ export default class CrossPlatformFollowsModule extends TwitchModule {
 			autoExtendSidebarEnabled: autoExtend,
 			followsSort: sort,
 			followsPlatformFilter: platformFilter,
+			followsListSize: listSize,
 		} = this.globalSettings();
 		if (
 			!this.container ||
@@ -79,7 +82,8 @@ export default class CrossPlatformFollowsModule extends TwitchModule {
 				pinsEnabled === this.pinsEnabled &&
 				autoExtend === this.autoExtend &&
 				sort === this.sort &&
-				platformFilter === this.platformFilter)
+				platformFilter === this.platformFilter &&
+				listSize === this.listSize)
 		)
 			return;
 		this.title = title;
@@ -87,6 +91,7 @@ export default class CrossPlatformFollowsModule extends TwitchModule {
 		this.autoExtend = autoExtend;
 		this.sort = sort;
 		this.platformFilter = platformFilter;
+		this.listSize = listSize;
 		render(
 			<CrossPlatformFollowsComponent
 				hostPlatform="twitch"
@@ -98,6 +103,8 @@ export default class CrossPlatformFollowsModule extends TwitchModule {
 				onSortChange={(next) => void this.updateGlobalSetting("followsSort", next)}
 				platformFilter={platformFilter}
 				onPlatformFilterChange={(next) => void this.updateGlobalSetting("followsPlatformFilter", next)}
+				listSize={listSize}
+				onListSizeChange={(next) => void this.updateGlobalSetting("followsListSize", next)}
 				onNavigate={(url) => this.twitchUtils().navigate(url)}
 			/>,
 			this.container,
@@ -124,7 +131,6 @@ export default class CrossPlatformFollowsModule extends TwitchModule {
 	}
 
 	private isEnabled(): boolean {
-		const settings = this.globalSettings();
-		return settings.crossPlatformFollowsSyncEnabled && settings.crossPlatformFollowsDisplayEnabled;
+		return isMergedFollowsShownOn(this.globalSettings(), "twitch");
 	}
 }
