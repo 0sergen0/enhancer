@@ -4,9 +4,10 @@
 `enhancer-app/enhancer` deposunun `releases/latest` API sonucunu kontrol eder.
 Taslaklar, pre-release sürümleri ve Canary/RC etiketleri bildirilmez.
 
-Yeni bir kararlı sürüm bulunduğunda, aynı kaynak Git etiketi forkta yayımlanır ve
-resmi indirme sayfasına bağlantı veren bir GitHub Release oluşturulur. Aynı sürüm
-ikinci kez yayımlanmaz. Eklentiye ait kod derlenmez veya otomatik kurulmaz.
+Yeni bir kararlı sürüm bulunduğunda, forkta resmî indirme sayfasına bağlantı veren
+bir GitHub duyurusu oluşturulur. `upstream-notice-` önekli duyuru etiketi fork’un
+varsayılan dalında oluşturulur. Resmî paketler upstream sayfasındadır. Duyuru
+veya eski sürüm etiketi zaten yayımlanmışsa aynı sürüm tekrar duyurulmaz.
 
 E-posta için forkta **Watch → Custom → Releases** seçili olmalı; ana depodaki
 **Releases** aboneliği kapalı olmalıdır. GitHub hesabının e-posta bildirimi ayarı

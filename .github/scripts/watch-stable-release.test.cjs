@@ -2,18 +2,17 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const watch = require('./watch-stable-release.cjs');
 
-function fixture(release, existing = false) {
+function fixture(release, existingTag) {
   const calls = [];
   const missing = () => { throw Object.assign(new Error('Not found'), { status: 404 }); };
   const args = {
     github: { rest: { repos: {
       getLatestRelease: async () => release ? { data: release } : missing(),
-      getReleaseByTag: async () => existing ? { data: {} } : missing(),
+      getReleaseByTag: async ({ tag }) => tag === existingTag ? { data: {} } : missing(),
       createRelease: async payload => { calls.push(payload); return { data: { html_url: 'https://github.com/0sergen0/enhancer/releases/tag/v5.6.0' } }; },
     } } },
     context: { repo: { owner: '0sergen0', repo: 'enhancer' } },
     core: { info() {}, summary: { addHeading() { return this; }, addLink() { return this; }, async write() {} } },
-    runGit: (...args) => calls.push(args),
   };
   return { args, calls };
 }
@@ -33,21 +32,27 @@ for (const release of [
   });
 }
 
-test('does not announce the same stable release twice', async () => {
-  const { args, calls } = fixture({ tag_name: 'v5.6.0' }, true);
-  await watch(args);
-  assert.deepEqual(calls, []);
-});
+for (const existingTag of ['v5.6.0', 'upstream-notice-v5.6.0']) {
+  test(`does not announce an existing release under ${existingTag} twice`, async () => {
+    const { args, calls } = fixture({ tag_name: 'v5.6.0' }, existingTag);
+    await watch(args);
+    assert.deepEqual(calls, []);
+  });
+}
 
-test('mirrors the upstream tag and publishes only the latest stable release', async () => {
+test('publishes an upstream notice at the default branch without importing its workflow files', async () => {
   const { args, calls } = fixture({ tag_name: 'v5.6.0', prerelease: false, draft: false });
   await watch(args);
-  assert.equal(calls.length, 3);
-  assert.deepEqual(calls[0][1], ['fetch', '--no-tags', 'https://github.com/enhancer-app/enhancer.git', 'refs/tags/v5.6.0:refs/tags/v5.6.0']);
-  assert.deepEqual(calls[1][1], ['push', 'origin', 'refs/tags/v5.6.0']);
-  assert.equal(calls[2].prerelease, false);
-  assert.equal(calls[2].tag_name, 'v5.6.0');
-  assert.match(calls[2].body, /https:\/\/github.com\/enhancer-app\/enhancer\/releases\/tag\/v5.6.0/);
+  assert.deepEqual(calls, [{
+    owner: '0sergen0',
+    repo: 'enhancer',
+    tag_name: 'upstream-notice-v5.6.0',
+    name: 'Enhancer v5.6.0 (Upstream Stable)',
+    body: 'Upstream release announcement. [Official release notes and downloads](https://github.com/enhancer-app/enhancer/releases/tag/v5.6.0).',
+    draft: false,
+    prerelease: false,
+    make_latest: 'true',
+  }]);
 });
 
 test('does not treat API permission failures as missing releases', async () => {

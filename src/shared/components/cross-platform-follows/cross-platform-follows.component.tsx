@@ -239,10 +239,11 @@ export function CrossPlatformFollowsComponent({
 		[platformFiltered, searching, query],
 	);
 	const listView = useMemo(() => getFollowsListView(platformFiltered, listSize), [platformFiltered, listSize]);
-	const page = useMemo(
-		() => (autoExtend ? getFollowsSidebarPage(platformFiltered, pages, autoExtendPaused) : listView),
-		[platformFiltered, listView, pages, autoExtend, autoExtendPaused],
+	const autoPage = useMemo(
+		() => (autoExtend ? getFollowsSidebarPage(platformFiltered, pages, autoExtendPaused) : null),
+		[platformFiltered, pages, autoExtend, autoExtendPaused],
 	);
+	const page = autoPage ?? listView;
 	const visible = compact ? platformFiltered.filter((channel) => channel.live) : searching ? filtered : page.visible;
 	const historyPriority = visible
 		.map((channel) => channel.linked?.channels.kick ?? channel)
@@ -469,9 +470,9 @@ export function CrossPlatformFollowsComponent({
 							$host={hostPlatform}
 							$end
 							onClick={() => {
-								if (autoExtend) {
-									setPages(1);
-									setAutoExtendPaused(true);
+								if (autoPage) {
+									setPages(autoPage.collapsedPages);
+									setAutoExtendPaused(autoPage.pausedAfterCollapse);
 								} else changeListSize(listView.collapsedSize);
 							}}
 						>

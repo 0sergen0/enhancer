@@ -6,12 +6,16 @@ export function getFollowsSidebarPage(channels: SidebarChannel[], pages: number,
 	const live = channels.filter((channel) => channel.live);
 	const pinnedLive = live.filter((channel) => channel.pinned).length;
 	const collapsedSize = Math.max(PAGE_SIZE, pinnedLive);
-	const limit = paused ? Math.max(PAGE_SIZE * pages, pinnedLive) : live.length + PAGE_SIZE * (pages - 1);
+	const baseSize = paused ? collapsedSize : live.length;
+	const limit = baseSize + PAGE_SIZE * (pages - 1);
 	const available = pages === 1 ? live : [...live, ...channels.filter((channel) => !channel.live)];
 	const visible = available.slice(0, limit);
+	const extraPages = Math.ceil(Math.max(0, visible.length - baseSize) / PAGE_SIZE);
 	return {
 		visible,
 		canExpand: channels.length > visible.length,
-		canCollapse: pages > 1 || (!paused && live.length > collapsedSize),
+		canCollapse: extraPages > 0 || (!paused && live.length > collapsedSize),
+		collapsedPages: Math.max(1, extraPages),
+		pausedAfterCollapse: paused || extraPages === 0,
 	};
 }

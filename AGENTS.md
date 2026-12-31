@@ -8,8 +8,10 @@ Manifest V3 browser extension that adds features to Twitch and Kick. TypeScript,
 - Alt ajan oluşturma, görev devretme veya paralel ajan çalıştırma. Tüm işleri ana asistan kendisi yürütür.
 - Kullanıcı bu kuralı açıkça değiştirmedikçe sonraki oturumlarda da bu kurala uy.
 - GitHub Releases başlıklarını ve açıklamalarını İngilizce yaz. Açıklamaları kısa tut.
+- Forkta her değişiklik tamamlandığında `package.json` içindeki sürümün son hanesini bir artır (ör. `5.6.1` → `5.6.2`). Paketleri bu sürümle oluştur.
 - Değişiklikleri yerelde biriktir. GitHub'a push yapma, PR açma veya birleştirme, release yayımlama ya da uzaktaki dosya ve ayarları güncelleme işlemlerini kullanıcının açık onayı geldikten sonra toplu olarak yap.
 - Eklentiyi etkileyen her yerel düzenlemenin doğrulaması tamamlanınca `bun run pack` çalıştır. Güncel Chromium paketini tarayıcıda yüklü olan `C:\Users\Sergen\Documents\Kick - Twitch Enhancer` klasörüne aktar ve paketle eşleştiğini doğrula. Kullanıcı uzantıyı tarayıcıdan kendisi yeniler.
+- Tarayıcı testlerini varsayılan olarak ayrı, arayüzü görünmeyen bir test profilinde çalıştır. Görünür test penceresi gerekiyorsa önce kullanıcıdan onay al. Test başarılı olsa da hata alsa da açtığın test sekmelerini, pencerelerini ve işlemlerini kapat. İşin sonunda test pencerelerinin Alt+Tab'da kalmadığını ve yalnızca teste ait işlemlerin sonlandığını doğrula.
 
 ## Commands
 
