@@ -1,6 +1,4 @@
-const { execFileSync } = require('node:child_process');
-
-module.exports = async function watchStableRelease({ github, context, core, runGit = execFileSync }) {
+module.exports = async function watchStableRelease({ github, context, core }) {
   const upstream = { owner: 'enhancer-app', repo: 'enhancer' };
   let release;
   try {
@@ -17,23 +15,24 @@ module.exports = async function watchStableRelease({ github, context, core, runG
   }
 
   const tag = release.tag_name;
-  try {
-    await github.rest.repos.getReleaseByTag({ ...context.repo, tag });
-    core.info(`Already announced ${tag}.`);
-    return;
-  } catch (error) {
-    if (error.status !== 404) throw error;
+  const noticeTag = `upstream-notice-${tag}`;
+  for (const existingTag of [noticeTag, tag]) {
+    try {
+      await github.rest.repos.getReleaseByTag({ ...context.repo, tag: existingTag });
+      core.info(`Already announced ${tag}.`);
+      return;
+    } catch (error) {
+      if (error.status !== 404) throw error;
+    }
   }
 
   const source = `https://github.com/enhancer-app/enhancer/releases/tag/${tag}`;
-  const body = `[Official release notes and downloads](${source})`;
+  const body = `Upstream release announcement. [Official release notes and downloads](${source}).`;
 
-  runGit('git', ['fetch', '--no-tags', 'https://github.com/enhancer-app/enhancer.git', `refs/tags/${tag}:refs/tags/${tag}`], { stdio: 'pipe' });
-  runGit('git', ['push', 'origin', `refs/tags/${tag}`], { stdio: 'pipe' });
   const { data: created } = await github.rest.repos.createRelease({
     ...context.repo,
-    tag_name: tag,
-    name: `Enhancer ${tag} (Stable)`,
+    tag_name: noticeTag,
+    name: `Enhancer ${tag} (Upstream Stable)`,
     body,
     draft: false,
     prerelease: false,

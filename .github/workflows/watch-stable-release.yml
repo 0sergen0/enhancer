@@ -19,11 +19,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
       - name: Verify stable release filtering
         run: node --test .github/scripts/watch-stable-release.test.cjs
-      - name: Mirror only the latest stable release
+      - name: Announce only the latest upstream stable release
         uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410
         with:
+          retries: 3
           script: |
             const watch = require('./.github/scripts/watch-stable-release.cjs');
             await watch({ github, context, core });

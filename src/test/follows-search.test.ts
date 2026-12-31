@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { filterFollowsByPlatform } from "$shared/utils/follows-filter.utils.ts";
 import { mergeLinkedChannels } from "$shared/utils/follows-links.utils.ts";
 import { filterFollowsBySearch } from "$shared/utils/follows-search.utils.ts";
+import { getFollowsListView } from "$shared/utils/follows-list.utils.ts";
 import { getFollowsSidebarPage } from "$shared/utils/follows-sidebar.utils.ts";
 import type { SidebarChannel } from "$types/shared/components/cross-platform-follows.component.types.ts";
 import type { PlatformType } from "$types/shared/platform.types.ts";
@@ -78,9 +79,29 @@ test("auto extend keeps every live channel visible after a pinned offline channe
 	const live = Array.from({ length: 12 }, (_, i) => ({ ...channel("kick", `live${i}`), live: true }));
 	const candidates = [offline, ...live];
 
-	expect(getFollowsSidebarPage(candidates, 1, true, false)).toEqual({ channels: live, canShowLess: true });
-	expect(getFollowsSidebarPage(candidates, 2, true, false).channels).toContain(offline);
-	expect(getFollowsSidebarPage(candidates, 1, true, true).channels).toEqual(live.slice(0, 10));
-	expect(getFollowsSidebarPage(candidates, 1, false, false).channels).toContain(offline);
+	expect(getFollowsSidebarPage(candidates, 1, false)).toMatchObject({
+		visible: live,
+		canExpand: true,
+		canCollapse: true,
+	});
+	expect(getFollowsSidebarPage(candidates, 2, false).visible).toContain(offline);
+	expect(getFollowsSidebarPage(candidates, 1, true).visible).toEqual(live.slice(0, 10));
+	expect(getFollowsListView(candidates, 5).visible).toEqual([offline, ...live.slice(0, 4)]);
 	expect(filterFollowsBySearch(filterFollowsByPlatform(candidates, "kick"), "poinemaia")).toEqual([offline]);
+});
+
+test("show less removes one revealed offline group at a time before pausing auto extend", () => {
+	const live = Array.from({ length: 24 }, (_, i) => ({ ...channel("kick", `live${i}`), live: true }));
+	const offline = Array.from({ length: 13 }, (_, i) => channel("kick", `offline${i}`));
+	const candidates = [...live, ...offline];
+
+	const expanded = getFollowsSidebarPage(candidates, 3, false);
+	expect(expanded.visible).toEqual(candidates);
+	const partial = getFollowsSidebarPage(candidates, expanded.collapsedPages, expanded.pausedAfterCollapse);
+	expect(partial.visible).toEqual([...live, ...offline.slice(0, 10)]);
+	const liveOnly = getFollowsSidebarPage(candidates, partial.collapsedPages, partial.pausedAfterCollapse);
+	expect(liveOnly.visible).toEqual(live);
+	const paused = getFollowsSidebarPage(candidates, liveOnly.collapsedPages, liveOnly.pausedAfterCollapse);
+	expect(paused.visible).toEqual(live.slice(0, 10));
+	expect(paused.canCollapse).toBe(false);
 });

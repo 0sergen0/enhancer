@@ -2,6 +2,7 @@ import TwitchModule from "$twitch/twitch.module.ts";
 import type { TwitchModuleConfig } from "$types/shared/module/module.types.ts";
 
 const ATTRIBUTE = "data-enhancer-compact-left-panel";
+const COMPACT_AVATARS = `:root[${ATTRIBUTE}] body:not([data-ffz-source])`;
 const COLLAPSED_SIDEBAR = ".side-nav--collapsed:not(.side-nav--hover-exp)";
 const EXPANDED_NAV = `#side-nav:not(${COLLAPSED_SIDEBAR}, ${COLLAPSED_SIDEBAR} #side-nav)`;
 
@@ -26,8 +27,8 @@ const STYLE = `
 	:root[${ATTRIBUTE}] #side-nav :is(.followed-side-nav-header, .side-nav__title, .side-nav-header, .tw-channel-status-indicator) {
 		display: none !important;
 	}
-	:root[${ATTRIBUTE}] #side-nav :is(.tw-image-avatar, .tw-avatar, .tw-halo),
-	:root[${ATTRIBUTE}] #side-nav .tw-halo::before {
+	${COMPACT_AVATARS} #side-nav :is(.tw-image-avatar, .tw-avatar, .tw-halo),
+	${COMPACT_AVATARS} #side-nav .tw-halo::before {
 		border-radius: 0 !important;
 	}
 	:root[${ATTRIBUTE}] #side-nav .side-nav-card__link {
@@ -59,7 +60,7 @@ const STYLE = `
 		padding: 0 2px !important;
 		gap: 2px !important;
 	}
-	:root[${ATTRIBUTE}] #enhancer-cross-platform-follows [data-flip-key] > div:first-child > img {
+	${COMPACT_AVATARS} #enhancer-cross-platform-follows [data-flip-key] > div:first-child > img {
 		border-radius: 0 !important;
 	}
 	:root[${ATTRIBUTE}] #enhancer-cross-platform-follows [data-flip-key] > div:nth-child(2) > span {
