@@ -19,18 +19,23 @@ function isTrustedParentOrigin(origin: string): boolean {
 	}
 }
 
-function isPlaylistUrl(value: string): boolean {
+function getPlaylistUrl(value: string): URL | null {
 	try {
 		const url = new URL(value);
-		return url.protocol === "https:" && PLAYLIST_HOSTS.some((suffix) => url.hostname.endsWith(suffix));
+		return url.protocol === "https:" && PLAYLIST_HOSTS.some((suffix) => url.hostname.endsWith(suffix)) ? url : null;
 	} catch {
-		return false;
+		return null;
 	}
 }
 
-async function fetchPlaylist(url: string): Promise<{ url: string; data: string }> {
-	if (!isPlaylistUrl(url)) throw new Error("URL not allowed");
-	const response = await fetch(url, { credentials: "omit" });
+export async function fetchPlaylist(url: string): Promise<{ url: string; data: string }> {
+	const playlistUrl = getPlaylistUrl(url);
+	if (!playlistUrl) throw new Error("URL not allowed");
+	const response = await fetch(url, {
+		credentials: "omit",
+		// Kick's CDN varies its CORS response by origin without sending Vary: Origin.
+		cache: playlistUrl.hostname.endsWith(".live-video.net") ? "no-store" : "default",
+	});
 	if (!response.ok) throw new Error(`HTTP ${response.status}`);
 	return { url: response.url, data: await response.text() };
 }
